@@ -5,7 +5,7 @@
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Titanomachy"><meta name="theme-color" content="#0b1626">
-<script>window.BUILD='20261113181909'</script>
+<script>window.BUILD='20261114185229'</script>
 <style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui}img{max-width:100%}[hidden]{display:none!important}</style>
 <title>Titanomachy</title>
 <meta name="claude:viewport-fit-sides" content="cover">
@@ -1597,6 +1597,7 @@ html:lang(ru) button,html:lang(uz) button,html:lang(ru) .bchip,html:lang(uz) .bc
 /* armour cosmetics on the hero */
 .harm{animation:harm 2.4s ease-in-out infinite alternate;transform-box:fill-box;transform-origin:center}@keyframes harm{from{opacity:.75}to{opacity:1}}
 .bigb #board .hot{animation:none}
+.panel.momo{border:1.5px solid #ffd86a;background:linear-gradient(#3a2a08cc,#1d2a3fcc);color:#ffe9a8}
 .sheet .sback{display:inline-block!important;width:auto!important;justify-self:start;margin:2px 0 4px;border:1px solid #ffd86a66;background:#1d2a3fcc;color:#ffe08a;border-radius:10px;padding:6px 12px;font:700 13px Cinzel,Georgia,serif}
 #f3d{position:fixed;inset:0;z-index:9000;background:#05080f;display:none}#f3d.on{display:block}
 #f3d p{position:absolute;inset:0;display:grid;place-items:center;margin:0;color:#ffe7a3;font:900 18px Cinzel,Georgia,serif;letter-spacing:.06em}
@@ -2709,18 +2710,20 @@ function kingdomInit(){
   });
   log('Heroes take the field. The Tartarus stirs — a monster will emerge in 2 rounds.');
 }
-function reach(p){                                            // tiles the hero can walk to this turn
+const heroRange=p=>(hlv(p)>=3?3:2)+stat(p,'spd')+(S.tut&&p===0?1:0)+(dg(p).mv||0);   // steps per turn
+function reach(p){                                            // tiles the hero can walk to with the steps left this turn (out.cost: steps each tile takes)
   if(S.pl[p].hx<0)return new Set();                           // hero is in the Underworld
-  const range=(hlv(p)>=3?3:2)+stat(p,'spd')+(S.tut&&p===0?1:0)+(dg(p).mv||0),ship=Math.max(S.pl[p].ship?2:0,dg(p).fly||0);
+  const range=heroRange(p)-(p===S.cur?S.hstep||0:0),ship=Math.max(S.pl[p].ship?2:0,dg(p).fly||0);
+  const cost=new Map();
   if(seaMap()){const fr=dg(p).fly?1:0,best=new Map(),out=new Set(),q=[[S.pl[p].hx,0,0]];best.set(S.pl[p].hx+':0',0);
     while(q.length){const [h,d,f]=q.shift();(NB[h]||[]).forEach(n=>{if(!seaStep(p,h,n))return;const free=n>=1000&&f<fr,nd=d+(free?0:1),nf=f+(free?1:0);if(nd>range)return;
-      const k=n+':'+nf;if(best.has(k)&&best.get(k)<=nd)return;best.set(k,nd);out.add(n);q.push([n,nd,nf])})}
-    out.delete(S.pl[p].hx);return out}
+      const k=n+':'+nf;if(best.has(k)&&best.get(k)<=nd)return;best.set(k,nd);out.add(n);cost.set(n,Math.min(cost.get(n)??99,nd));q.push([n,nd,nf])})}
+    out.delete(S.pl[p].hx);out.cost=cost;return out}
   const best=new Map(),out=new Set(),q=[[S.pl[p].hx,0,0]];best.set(S.pl[p].hx+':0',0);   // state: tile, steps used, free sails used
   while(q.length){const [h,d,f]=q.shift();
     (dg(p).sea?[...HADJ[h],...(XADJ[h]||[])]:HADJ[h]).forEach(n=>{const sea=RSET.has(h+'-'+n),free=sea&&f<ship,nd=d+(free?0:1),nf=f+(free?1:0);if(nd>range)return;
-      const k=n+':'+nf;if(best.has(k)&&best.get(k)<=nd)return;best.set(k,nd);out.add(n);q.push([n,nd,nf])})}
-  out.delete(S.pl[p].hx);return out;
+      const k=n+':'+nf;if(best.has(k)&&best.get(k)<=nd)return;best.set(k,nd);out.add(n);cost.set(n,Math.min(cost.get(n)??99,nd));q.push([n,nd,nf])})}
+  out.delete(S.pl[p].hx);out.cost=cost;return out;
 }
 const atk=p=>kitB(p,'atk')+enB(p,'atk')+(rkOf(p)>=5?1:0)+stat(p,'str')+(dg(p).atk||0)+(S.ares===p?3:0)+Math.max(0,hlv(p)-1)+(S.pl[p].relics.some(r=>r.t==='sword')?3:0)
   +(S.ck&&S.pl[p].hx>=0?HEX[S.pl[p].hx].v.reduce((t,v)=>t+(S.kn[v]&&S.kn[v].p===p&&S.kn[v].act?S.kn[v].lv:0),0):0);
@@ -2809,7 +2812,7 @@ function rebel(w,l){                                          // a vassal beats 
 // ---------- Titan War duel engine ----------
 const DBEAT={atk:'fnt',def:'atk',fnt:'def'},DSTN={atk:'Attack',def:'Defend',fnt:'Feint'};   // Attack > Feint > Defend > Attack
 function monWin(p,F,m){                                      // the monster is slain: loot, XP, rare laurel / Forever card, ally's share
-  const pl=S.pl[p],M=MONS[F.t];
+  const pl=S.pl[p],M=MONS[F.t];momentum(p);
   S.mons=S.mons.filter(x=>x!==m);S.tr[p].kills++;if(dg(p).labour)pl.gold++;updLA(p);xp(p,5);loot(p,F.t);if(dg(p).loot)loot(p,F.t);if(dg(p).rest)pl.tired=1;
   if(Math.random()<.05){pl.bonus=(pl.bonus||0)+1;S.laurel={p,why:'slaying the '+M.n,id:(S.laurel?S.laurel.id:0)+1};log(`<b>${pname(p)}</b> earns the <b>Laurel of the Gods</b>: +1 VP!`);checkWin(p)}
   if(Math.random()<.08){S.drops=S.drops||[];S.drops.push({p,id:(S.dropN=(S.dropN||0)+1),e:EKEYS[rnd(EKEYS.length)]});log(`The ${M.n} dropped a <b>Forever card</b>!`)}
@@ -2838,6 +2841,8 @@ function duelRound(){
   if(D.r>=3){const h=[S.pl[P[0]].hp,S.pl[P[1]].hp];return duelEnd(h[0]===h[1]?-1:h[0]>h[1]?0:1)}
   D.r++;
 }
+function momentum(W){if(W!==S.cur||S.momo||S.phase!=='main')return;S.momo=true;S.hacted=false;   // one follow-up deed per turn (e.g. beat the defender, then siege)
+  log(`<b>${pname(W)}</b>'s hero has <b>Momentum</b> — one more deed this turn!`);S.momoEv={p:W,id:(S.momoEv?S.momoEv.id:0)+1}}
 function duelEnd(w){                                          // w = 0 attacker, 1 defender, -1 draw / retreat
   const D=S.duel,P=[D.a,D.b];S.sub=null;D.done=true;D.w=w<0?-1:P[w];
   if(w<0)log(`The duel between <b>${pname(P[0])}</b> and <b>${pname(P[1])}</b> ends with no winner`);
@@ -2848,7 +2853,10 @@ function duelEnd(w){                                          // w = 0 attacker,
       if(gs.length){const x=gs[rnd(gs.length)];delete S.pl[L].gear[x];(S.pl[W].gear=S.pl[W].gear||{})[x]=1;log(`<b>${pname(W)}</b> takes the ${GEAR[x].n} as spoils`)}
       else{const k=Math.min(3,S.pl[L].gold);S.pl[L].gold-=k;S.pl[W].gold+=k}
       knockout(L)}
-    if(S.tw&&cs(W).fallen&&cs(W).by===L)rebel(W,L);              // rebellion only exists in Titan War
+    else if(S.tw&&S.pl[L].hx===S.pl[W].hx){const h=S.pl[L].hx,back=(HADJ[h]||[]).filter(n=>n!==h&&!S.seats.some((_,q)=>S.tw.cap[q]===n)&&!S.mons.some(m=>m.h===n));   // the beaten hero is driven off the tile
+      if(back.length){const own=back.filter(n=>HEX[n].isl===HEX[h].isl);S.pl[L].hx=(own.length?own:back)[rnd((own.length?own:back).length)];log(`<b>${pname(L)}</b>'s hero is driven back`)}}
+    if(S.tw&&cs(W).fallen&&cs(W).by===L)rebel(W,L);
+    momentum(W);              // rebellion only exists in Titan War
     if(S.tut&&W===0){S.tut.duel=true;if(S.pl[L].hp>0)knockout(L)}}   // tutorial: the beaten hero always leaves
   S.lastFight={duel:1,p:P[0],q:P[1],a:S.pl[P[0]].hp,b:S.pl[P[1]].hp,w:D.w,id:(S.lastFight?S.lastFight.id:0)+1};
 }
@@ -3294,8 +3302,9 @@ const RULES={
   // ---- RPG: monsters & relics ----
   // ---- Kingdom: hero moves, then one action on its tile ----
   hmove(p,h){if(S.tw&&S.seats.some((_,q)=>S.tw.cap[q]===S.pl[p].hx))breakCamp(p);
-    if(!S.rpg.k||!S.rolled||S.sub||S.hmoved||!reach(p).has(h))return bad("Your hero can't reach that tile");
-    S.pl[p].hx=h;S.hmoved=true;log(h>=1000?`<b>${pname(p)}</b>'s hero sails the open sea`:`<b>${pname(p)}</b>'s hero travels to a ${RNAME[S.hexes[h].r]} tile`);
+    const R=reach(p);if(!S.rpg.k||!S.rolled||S.sub||S.hmoved||!R.has(h))return bad("Your hero can't reach that tile");
+    S.hstep=(S.hstep||0)+Math.max(1,R.cost.get(h)||1);S.hmoved=S.hstep>=heroRange(p);   // steps left can be used after a deed (hop · strike · hop)
+    S.pl[p].hx=h;log(h>=1000?`<b>${pname(p)}</b>'s hero sails the open sea`:`<b>${pname(p)}</b>'s hero travels to a ${RNAME[S.hexes[h].r]} tile`);
     if(S.works&&S.works.length)stepOnWork(p);
   },
   battle(p,o){                                                // start a fight with the monster on the hero's tile (o.f3d: fought in the 3D arena)
@@ -3407,7 +3416,7 @@ const RULES={
     S.hacted=true;const a=d6()+atk(p),b=d6()+atk(q),w=a>b?p:q,l=w===p?q:p,g=Math.min(2,S.pl[l].gold);
     S.pl[w].gold+=g;S.pl[l].gold-=g;S.pl[l].hp-=4;xp(w,3);
     log(`Duel! <b>${pname(p)}</b> ${a} vs <b>${pname(q)}</b> ${b} — <b>${pname(w)}</b> wins (takes ${g} gold)`);
-    if(S.pl[l].hp<=0)knockout(l);
+    if(S.pl[l].hp<=0)knockout(l);momentum(w);
     S.lastFight={duel:1,p,q,a,b,w,id:(S.lastFight?S.lastFight.id:0)+1};
   },
   htrain(p,k){                                                // Titan War: train one hero stat
@@ -3564,7 +3573,7 @@ const RULES={
   },
   end(p){
     if(!S.rolled||S.sub)return bad('Finish your move first');
-    S.fought=false;S.fleet=-1;S.freeCity=-1;S.hmoved=false;S.hacted=false;S.tdrawn=false;S.prayed=false;S.ares=-1;S.pl.forEach(x=>x.offers=[]);
+    S.fought=false;S.fleet=-1;S.freeCity=-1;S.hmoved=false;S.hacted=false;S.hstep=0;S.momo=false;S.tdrawn=false;S.prayed=false;S.ares=-1;S.pl.forEach(x=>x.offers=[]);
     S.cur=(S.cur+1)%S.seats.length;S.rolled=false;S.devDone=false;S.built=0;S.turn++;S.botActs=0;S.botOffers=0;ui.build=null;
     if(S.cur===0)roundStart();
     if(S.pl[S.cur].tired){S.pl[S.cur].tired=0;S.hacted=true;log(`<b>${pname(S.cur)}</b>'s Heracles rests this turn`)}
@@ -3779,7 +3788,7 @@ function botExtras(p,lvl,spots,myS){
     const sg=acts.find(a=>a.k==='siege');if(sg&&aggro(p,sg.q,lvl))return A('siege',sg.q);
     const bu=acts.find(a=>a.k==='burn');if(bu&&aggro(p,bu.q,lvl)&&!rnd(3))return A('burn',bu.q);   // sometimes burn instead of raiding
     const ra=acts.find(a=>a.k==='raid');if(ra&&(S.tw?aggro(p,ra.q,lvl)&&atWar(p,ra.q):(per(p).n==='Bully'||(lvl===2&&vp(ra.q)>vp(p)))))return A('raid',ra.q);
-    if(!S.hmoved){
+    if(!S.hmoved&&!S.hacted){
       const sc=h=>{if(h>=1000)return -1;let s=0;const m=S.mons.find(m=>m.h===h);
         if(m&&pl.hp>=MONS[m.t].atk+5)s+=6+(HEX[h].v.some(v=>S.vb[v]&&S.vb[v].p===p)?4:0)-m.hp/4;
         if(S.ruins.includes(h)&&pl.hp>3)s+=5;if(S.drops&&S.drops.includes(h))s+=8;   // Zeus supply chestif(pl.hp<6&&h===pl.cap)s+=3;
@@ -5287,7 +5296,7 @@ const TOUR={
     {i:'attack',t:'Titan War in one minute',l:['Each player claims <b>one island</b>; there is <b>one extra free island</b>.','Your first village <b>locks</b> that island to you. The free island can be claimed later by your hero.','Each player leads a <b>demigod</b> hero.','At <b>round 10</b> the Titan War starts and everyone is at war.'],tip:'The Titan clock at the top counts down to war.'},
     {i:'map',t:'The story: 3 acts',l:['<b>Act I</b> (rounds 1–4): the gods choose — build and explore.','<b>Act II</b> (5–9): the omens — monsters rise, grow strong.','<b>Act III</b> (10+): the Titan War — players fight each other.','Each act has 3 quests: <b>+2 gold</b> each, all 3 = <b>+1 VP</b>.'],tip:'Tap the Act chip at the top to open your quest book.'},
     {i:'house',t:'Your island and its Capital',l:['The <b>Capital</b> sits in the island centre with a number.','When it is rolled, your buildings touching it get the resource <b>you choose</b> (Hero → Train & equip).','Your Capital pays <b>1 gold</b> every round (+1 per city).','Build walls before round 10.'],tip:'Conquer a Capital and you may build on that island too.'},
-    {i:'sword',t:'Your demigod',l:['Pick one of 12 demigods. Each has <b>one power</b> and <b>one weakness</b>.','After rolling, open <b>Hero</b>: <b>move</b>, then do <b>one deed</b> on that tile.','Deeds: fight a monster, explore ruins, duel, raid a village, siege a Capital, found a colony.'],tip:'Train stats and buy gear to hit harder.'},
+    {i:'sword',t:'Your demigod',l:['Pick one of 12 demigods. Each has <b>one power</b> and <b>one weakness</b>.','After rolling, open <b>Hero</b>: <b>move</b> and do <b>one deed</b> — split your steps: hop, strike, hop.','Deeds: fight a monster, explore ruins, duel, raid a village, siege a Capital, found a colony.','<b>Momentum</b>: win a duel or slay a monster on your turn → <b>one more deed</b> (beat the defender, then siege).'],tip:'Train stats and buy gear to hit harder.'},
     {i:'ship',t:'Crossing the sea',l:['Build a village on a <b>harbour <svg class=gi><use href=#g-anchor></use></svg></b> corner.','Then build a <b>ship</b> (Timber + Fleece).','Board at a harbour tile. Every sea hex is <b>1 step</b> — far harbours take more turns.','<b>Divine travel</b>: 2 Ambrosia, Hermes takes you anywhere.'],tip:'Orion walks on water. Theseus builds a ship without a harbour.'},
     {i:'temple',t:'Olympus, the middle island',l:['<b>Shrine</b>: be the only hero on it at the start of a round to get Ambrosia, a card and gold.','<b>Forge</b>: stand on it to buy gear (sword, armour, Aegis…).','<b>Vault</b>: monsters come out of it. Beat them for gold and loot.'],tip:'Everyone wants the Shrine — expect to be challenged there.'},
     {i:'warhorn',t:'War, pacts and deals',l:['Before round 10 you may <b>declare war</b> on one rival (1 Ambrosia + 2 gold).','At peace you can duel only on Olympus or your own island.','At war: duel anywhere, raids take 2 cards, you can burn roads.','<b>Pact</b>: 3 rounds of peace with one player. <b>Private deal</b>: trade with only one player.'],tip:'Breaking a pact costs 1 VP and marks you Oathbreaker.'},
@@ -5826,6 +5835,7 @@ function picker(key,max,opts={}){                             // tap a resource 
     <span class="have">${opts.label?opts.label(r):RNAME[r]}</span>
     <button class="minus" data-sub="${key}:${r}" aria-label="Remove ${RNAME[r]}" ${pk[r]?'':'disabled'}>−</button></div>`).join('')}</div>`;
 }
+const momoBtn=()=>S&&S.momo&&!S.hacted&&S.cur===mySeat()&&S.rolled&&!S.sub?`<div class="panel momo"><b>⚡ Momentum!</b> Your hero can do one more deed this turn${S.tw?' — siege, raid or duel':''}.<button class="btn pri" id="goMomo" style="margin-top:6px;width:100%">Act again</button></div>`:'';
 function oneLayer(){if(typeof document==='undefined')return;['tour','tipcard'].forEach(id=>{const e=document.getElementById(id);if(e)e.remove()});   // never two pop-ups stacked
   const bn=document.getElementById('banner');if(bn)bn.classList.remove('open');document.querySelectorAll('.rail.open').forEach(r=>r.classList.remove('open'))}
 function openSheet(kind,arg){oneLayer();
@@ -6080,7 +6090,7 @@ function drawSheet(){
         <span class="tag">${lv>=5?'Max level':`XP ${pl.xp}/${nx}`} · ${pl.gold} gold · attack +${atk(me)}</span></div></div>
       ${post?`<div class="champ">
         ${S.tw&&S.tw.br&&!S.hacted?S.seats.map((_,q)=>q!==me&&sameClan(me,q)&&S.pl[q].uw?`<button class="btn pri" data-cact="revive" data-q="${q}" ${(pl.res.ambrosia||0)>=1?'':'disabled'}>${ico('temple')} Pray to revive ${esc(pname(q))}'s Shade (${costIcons({ambrosia:1})})</button>`:'').join(''):''}
-        ${!S.hmoved?`<button class="btn pri" data-bmode="hmove">Move hero (up to ${lv>=3?3:2} tiles)</button>`:'<span class="note">Moved this turn.</span>'}
+        ${!S.hmoved?`<button class="btn pri" data-bmode="hmove">Move hero (${heroRange(me)-(S.hstep||0)} step${heroRange(me)-(S.hstep||0)>1?'s':''} left)</button>`:'<span class="note">No steps left this turn.</span>'}
         ${S.hacted?'<span class="note">Your hero has acted this turn.</span>':tileActions(me).map(a=>a.k==='battle'?`<button class="btn fightbtn" data-cact="battle">${ico(S.mons[a.mi].t)} Battle the ${MONS[S.mons[a.mi].t].n} (${S.mons[a.mi].hp}/${S.mons[a.mi].max} HP)</button>`
           :a.k==='explore'?`<button class="btn" data-cact="explore">${ico('ruin')} Explore the ruins</button>`
           :a.k==='works'?`<details class="works"><summary class="btn wk-h">${ico('wtower')} War works — build here (uses your deed)</summary>${Object.entries(WORKS).map(([t,W])=>`<button class="btn wk" data-cact="work" data-t="${t}" ${afford(me,W.c)?'':'disabled'}><svg class=gi style="width:26px;height:26px"><use href=#s-w${t}></use></svg><span><b>${W.n}</b> ${tradeTxt(W.c)}<br><small>${W.d}</small></span></button>`).join('')}</details>`
@@ -6215,8 +6225,9 @@ function drawSheet(){
   // explanation screens get resource pictures inline; pickers already show them
   if(!['discard','yop','mono','tradeui','mresp','market','gold','stats'].includes(kind))h=riz(h);
   const noX=['discard','steal','mono','yop','over','trial','mresp','alch','duel','battle','court','threat'].includes(kind);   // these must be answered
-  sc.innerHTML=`<div class="sheet ${oldSheet?'still':''}" role="dialog" aria-modal="true">${noX?'':'<button class="shx" aria-label="Close" title="Close">✕</button>'}${S&&S.phase!=='over'&&!['over','menu','help','looks','guide','watch','tradeui','gold'].includes(kind)?invStrip():''}${ui.back&&ui.back!==kind?'<button class="sback" id="sBack">‹ Back to Hero</button>':''}${h}</div>`;
+  sc.innerHTML=`<div class="sheet ${oldSheet?'still':''}" role="dialog" aria-modal="true">${noX?'':'<button class="shx" aria-label="Close" title="Close">✕</button>'}${S&&S.phase!=='over'&&!['over','menu','help','looks','guide','watch','tradeui','gold'].includes(kind)?invStrip():''}${ui.back&&ui.back!==kind?'<button class="sback" id="sBack">‹ Back to Hero</button>':''}${['duel','battle'].includes(kind)?momoBtn():''}${h}</div>`;
   sc.querySelectorAll('.shx').forEach(b=>b.onclick=()=>closeSheet());
+  {const g=sc.querySelector('#goMomo');if(g)g.onclick=()=>openSheet('champ')}   // Momentum → straight to the hero's deeds
   {const bk=sc.querySelector('#sBack');if(bk)bk.onclick=()=>{const b=ui.back;ui.back=null;openSheet(b)}}   // sub-screen → its parent, inside the same sheet
   sheetTabs(sc,kind);                                        // long sheets on phones: one panel at a time
   if(oldSheet)sc.querySelector('.sheet').scrollTop=keepScroll;
