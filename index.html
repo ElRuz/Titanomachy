@@ -8,6 +8,7 @@
 <link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Titanomachy"><meta name="theme-color" content="#0b1626">
+<script src="cg.js"></script>
 <script>
 // Offline + instant repeat visits: register the service worker on real hosting only (not when embedded in another page)
 if('serviceWorker' in navigator&&location.protocol==='https:'&&window.top===window)
@@ -2562,7 +2563,7 @@ function settleBets(t){                                        // Oracle bets pa
   for(const q in S.bets){const g=S.bets[q];if((g==='lo'&&t<=6)||(g==='7'&&t===7)||(g==='hi'&&t>=8)){w.push(+q);const P=S.pl[q];
     if(S.rpg&&S.rpg.k)P.gold=(P.gold||0)+1;else{const r=RES.filter(x=>x!=='ambrosia'&&S.bank[x]>0);if(r.length){const x=r[rnd(r.length)];S.bank[x]--;P.res[x]++}}}}
   S.betRes={w,t,id:(S.betRes?S.betRes.id:0)+1};S.bets={};if(w.length)log(`The Oracle was right for ${w.map(q=>'<b>'+pname(q)+'</b>').join(', ')}`)}
-function rematch(){
+function rematch(){if(CG.gate(rematch))return;   // CrazyGames: a midgame ad at the break between games
   const o=S,c=o.cfg0,fresh=o.again&&o.again.bots==='new',pk=Object.keys(PERSONA),old=o.seats.filter(x=>x.kind==='bot').map(x=>x.name);
   let bi=0;const pool=BOTNAMES.filter(n=>!old.includes(n)).concat(old);
   const seats=o.seats.map(x=>x.kind!=='bot'?{...x}:fresh?{kind:'bot',level:x.level,name:pool[bi++],persona:pk[rnd(pk.length)]}:{...x});
@@ -4337,7 +4338,6 @@ const PRESETS={
   br:{n:'Battle Royale',d:'3 god clans of 2 race to the Sanctum',i:'crown',set:{timer:60,br:true,tw:true,speed:false,ck:false,tasks:false,friendly:true,rpg:{k:true,ev:true,goals:false}}},
   quick:{n:'Quick',d:'Short game to 8 VP, no extras',i:'road',set:{br:false,tw:false,speed:true,ck:false,tasks:false,friendly:true,rpg:{k:false,ev:false,goals:false}}},
   classic:{n:'Classic',d:'The familiar island game to 10 VP',i:'house',set:{br:false,tw:false,speed:false,ck:false,tasks:false,friendly:true,rpg:{k:false,ev:false,goals:false}}},
-  olympus:{n:'Olympus',d:'Gods, heroes, monsters, missions',i:'temple',set:{br:false,tw:false,speed:false,ck:false,tasks:true,friendly:true,rpg:{k:true,ev:true,goals:true}}},
   titan:{n:'Titan War',d:'Own islands, hero duels, war & conquest',i:'attack',set:{br:false,tw:true,speed:false,ck:false,tasks:false,friendly:true,rpg:{k:true,ev:true,goals:false}}}
 };
 const TOGGLES=[                                               // [key, title, one line, icon]
@@ -4467,7 +4467,7 @@ function arenaDuel(q,def){const me=mySeat();
   arenaFight({a:ARENA_HERO(S.pl[me].hero),b:ARENA_HERO(S.pl[q].hero),ah:S.pl[me].hp/hpMax(me)*100,bh:S.pl[q].hp/hpMax(q)*100,
     am:clampN((3.5+atk(me)-armor(q))*3/hpMax(q),.4,2.2),bm:clampN((3.5+atk(q)-armor(me))*3/hpMax(me),.4,2.2),t:45},
     r=>{if(!r){openSheet('duel');return}act(me,'duel3d',{a:r.a,b:r.b,pf:r.pf,fled:r.fled});openSheet('duel')})}   // def: same call, this player is the challenged one
-const FIGHT_URL=typeof location!=='undefined'&&/github\.io$/.test(location.hostname)?'fight/':'https://claude.ai/artifact/Vjaz9u5XCR8umuSDQJzVX7';   // TEMP fight test link
+const FIGHT_URL='fight/';                                 // the arena ships next to the game on every host
 function fitLobby(){                                          // menus fit the screen: shrink a little instead of scrolling; long lists still scroll
   if(typeof document==='undefined'||!document.querySelector)return;const el=document.querySelector('#app>div');if(!el||!el.style||(S&&S.phase))return;el.style.zoom='';el.style.paddingTop='';
   const top0=()=>el.getBoundingClientRect().top+scrollY,H=innerHeight-2,tall=()=>Math.max(...[...el.children].map(c=>c.getBoundingClientRect().bottom))+scrollY+(parseFloat(getComputedStyle(el).paddingBottom)||0);   // where the content really ends
@@ -4483,7 +4483,7 @@ function fitLobby(){                                          // menus fit the s
 function refitAll(){[0,150,400,800].forEach(t=>setTimeout(()=>{fitLobby();if(ui.zapply&&document.getElementById('board'))ui.zapply();if(typeof placeCoach==='function')placeCoach()},t))}
 if(typeof addEventListener!=='undefined'){addEventListener('resize',()=>{clearTimeout(fitLobby.t);fitLobby.t=setTimeout(refitAll,60)});addEventListener('orientationchange',refitAll);
   if(typeof visualViewport!=='undefined'&&visualViewport)visualViewport.addEventListener('resize',()=>{clearTimeout(fitLobby.t);fitLobby.t=setTimeout(refitAll,60)})}
-function renderLobby(){setTimeout(()=>{if(typeof requestAnimationFrame!=='undefined')requestAnimationFrame(fitLobby);setTimeout(fitLobby,450);let b=document.getElementById('rfbtn');                                 // ↻ button on every menu screen
+function renderLobby(){CG.loadingStop();CG.sync(false);CG.gate(()=>{});setTimeout(()=>{if(typeof requestAnimationFrame!=='undefined')requestAnimationFrame(fitLobby);setTimeout(fitLobby,450);let b=document.getElementById('rfbtn');                                 // ↻ button on every menu screen
     if(!b){b=document.createElement('button');b.id='rfbtn';b.setAttribute('aria-label','Reload');b.innerHTML='<svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';b.onclick=reloadApp;document.body.appendChild(b)}
     b.hidden=!!(S&&S.phase)},0);
   document.querySelectorAll('.evcard,.godpop,.bigroll,.taskpop,#tipcard,#coachring,#coachtip,#toasts>*').forEach(e=>e.remove());   // no game pop-ups over the menus
@@ -4641,7 +4641,7 @@ function renderSetup(){
   };
   app.innerHTML=`<div class="lobby setup">
     <div class="setbar"><button class="backbtn" id="bBack">‹ Home</button><h2>New game</h2></div>
-    <div class="box"><h3 class="lbl">1 · MODE</h3><div class="presets">${Object.entries(PRESETS).filter(([k])=>k!=='olympus').map(([k,P])=>`<button class="preset" data-preset="${k}" aria-pressed="${presetOn(k)}">${ico(P.i,'pic')}<b>${P.n}</b><i>${P.d}</i></button>`).join('')}</div>${(()=>{const k=Object.keys(PRESETS).find(presetOn);return k?`<p class="note" style="margin-top:8px"><b>${PRESETS[k].n}:</b> ${PRESETS[k].d}</p>`:'<p class="note" style="margin-top:8px">Custom mix — see More options.</p>'})()}</div>
+    <div class="box"><h3 class="lbl">1 · MODE</h3><div class="presets">${Object.entries(PRESETS).map(([k,P])=>`<button class="preset" data-preset="${k}" aria-pressed="${presetOn(k)}">${ico(P.i,'pic')}<b>${P.n}</b><i>${P.d}</i></button>`).join('')}</div>${(()=>{const k=Object.keys(PRESETS).find(presetOn);return k?`<p class="note" style="margin-top:8px"><b>${PRESETS[k].n}:</b> ${PRESETS[k].d}</p>`:'<p class="note" style="margin-top:8px">Custom mix — see More options.</p>'})()}</div>
     <div class="box"><h3 class="lbl">2 · WHERE</h3><div class="pills">${pill('data-where','local',online?'online':'local','<svg class=gi><use href=#g-phone></use></svg> This device')}${pill('data-where','online',online?'online':'local','<svg class=gi><use href=#g-globe></use></svg> Online — friends join on their phones')}</div>${!db?'<p class="note">Online play is unavailable in this view.</p>':''}</div>
     <div class="box"><h3 class="lbl">3 · PLAYERS</h3>${cfg.br?`<div class="brclans">${CLANS.map((c,k)=>`<div class="brc" style="--cc:${c.c}"><b>${c.n}</b><span>${k===0?'You + a bot clan-mate':'2 bots'}</span></div>`).join('')}</div>
       <p class="note" style="margin:6px 2px 0">Clan-mates share victory. Hold the <b>Sanctum</b> at the centre for a full round to make an offering — when both of you have offered, your god answers and your clan wins. War starts in round 3.</p>`:`<div class="seats">${cfg.seats.map(seatCard).join('')}</div>`}
@@ -5742,7 +5742,7 @@ function renderGame(){
   if(S.toss&&S.toss.id!==ui.seenToss){if(ui.seenToss!==undefined)flyToss(S.toss);ui.seenToss=S.toss.id}
   if(S.betRes&&S.betRes.id!==ui.seenBet){if(ui.seenBet!==undefined&&S.betRes.w.includes(mySeat()))slam('swing','oracle','The Oracle was right!',`Rolled ${S.betRes.t} — +1 ${S.rpg&&S.rpg.k?'gold':'resource'}`);ui.seenBet=S.betRes.id}
   // sheets that need my input open automatically
-  let need=needSheet();requestAnimationFrame(placeCoach);soundFromLog();syncMusic();applyCos();if(S.phase==='over')awardGame();
+  let need=needSheet();requestAnimationFrame(placeCoach);soundFromLog();syncMusic();applyCos();if(S.phase==='over'){awardGame();CG.over(S.id,S.winner>=0&&S.winner===mySeat())}CG.sync(S.phase!=='over');
   if(need&&ui.sheet!==need)openSheet(need);
   else if(need==='market')drawSheet();
   else if(!need&&AUTO.includes(ui.sheet))closeSheet();
@@ -5927,7 +5927,7 @@ function drawSheet(){
         return `<div class="gitem"><div class="row" style="min-width:0"><span class="dot" style="background:${PCOL[i].c}"></span><b>${esc(s.name)}</b>${st}</div>${r&&r.s!=='no'?`<button class="btn sm pri" data-pick="${i}">Trade</button>`:''}</div>`}).join('')}</div>
       <button class="btn" id="cx">Close offer</button>`;
   }else if(kind==='mresp'){
-    const m=S.mk;if(!m||m.resp[me])return closeSheet();
+    const m=S.mk;if(!m||!pl||m.resp[me])return closeSheet();   // spectators have no hand to answer with
     const can=RES.every(r=>pl.res[r]>=(m.get[r]||0));
     h=ui.counter?`<h2>Counter-offer to ${esc(pname(m.from))}</h2>${handAfter(ui.pk.a,ui.pk.b)}
       <div class="panel"><h3>YOU GIVE</h3>${picker('a',pl.res,{label:r=>'have '+pl.res[r]})}</div>

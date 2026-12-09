@@ -3,8 +3,8 @@
 // - Art in img/ has content-hashed names, so a saved copy never goes stale: cache first.
 // - Other files (fight models, fonts, Firebase scripts): saved copy first, refreshed in the background.
 // - Videos (rv/*.mp4) and the database are never cached here (streamed / live data).
-const VER = 'tm-v1';                       // bump to drop every old cache
-const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-180.png'];
+const VER = 'tm-v2';                       // bump to drop every old cache
+const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-180.png', 'cg.js'];
 
 self.addEventListener('install', e => {
   // save the app shell so the game opens offline from the first install
@@ -32,7 +32,9 @@ self.addEventListener('fetch', e => {
 
   // The page itself: newest from the network, saved copy if offline
   if (req.mode === 'navigate') {
-    e.respondWith(fetch(req).then(r => put('index.html', r)).catch(() => caches.match('index.html')));
+    // the 3D arena opens in a frame (also a navigation): keep it under its own key, never as the game page
+    const key = url.origin === location.origin && /\/fight\//.test(url.pathname) ? 'fight/index.html' : 'index.html';
+    e.respondWith(fetch(req).then(r => put(key, r)).catch(() => caches.match(key)));
     return;
   }
   // Hashed art: saved copy first (never changes), else download and save

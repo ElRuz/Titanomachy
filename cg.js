@@ -1,0 +1,73 @@
+// CrazyGames bridge. Loads their SDK only when the game runs on CrazyGames (or with ?useLocalSdk=true for testing),
+// so other hosts pay nothing. Every call is safe to make when the SDK is missing: it just does nothing.
+// Docs: https://docs.crazygames.com/sdk/intro/
+(function () {
+  const want = /crazygames|1001juegos/.test(location.hostname + ' ' + document.referrer) || /[?&]useLocalSdk=true/.test(location.search);
+  const CG = window.CG = {
+    on: false,               // SDK ready and usable
+    busy: false,             // an ad is on screen
+    playing: false,
+    lastAd: 0,               // time of the last midgame ad
+    afterGame: false,        // a game just finished: the next break may show a midgame ad
+    sdk: () => (CG.on && window.CrazyGames && window.CrazyGames.SDK) || null,
+    _try(fn) { try { const s = CG.sdk(); if (s) return fn(s); } catch (e) { console.warn('[CG]', e); } },
+
+    loadingStop() { CG._try(s => s.game.loadingStop()); CG._loaded = true; },
+    // call on every render: tells CrazyGames when real play is running (not menus, not the victory screen)
+    sync(inGame) {
+      if (inGame === CG.playing || CG.busy) return;
+      CG.playing = inGame;
+      CG._try(s => inGame ? s.game.gameplayStart() : s.game.gameplayStop());
+    },
+    // a game ended: celebrate a win once
+    over(id, won) {
+      if (CG._over === id) return; CG._over = id; CG.afterGame = true;
+      CG.sync(false);
+      if (won) CG._try(s => s.game.happytime());
+    },
+
+    _mute(on) {
+      try {
+        const S = typeof SND !== 'undefined' ? SND : null; if (S && S.ctx) on ? S.ctx.suspend() : S.ctx.resume();
+        document.querySelectorAll('video,audio').forEach(v => { if (on) { v.dataset.cgm = v.muted ? 1 : 0; v.muted = true; } else if (v.dataset.cgm === '0') v.muted = false; });
+      } catch (e) {}
+    },
+    _ad(kind, done) {
+      const s = CG.sdk(); if (!s) { done(false); return; }
+      let ended = false; const end = ok => { if (ended) return; ended = true; CG.busy = false; CG._mute(false); done(ok); };
+      try {
+        s.ad.requestAd(kind, {
+          adStarted: () => { CG.busy = true; CG._mute(true); },
+          adFinished: () => end(true),
+          adError: () => end(false),
+        });
+      } catch (e) { end(false); }
+    },
+    // midgame ad at a natural break after a finished game, at most every 3 minutes.
+    // Returns true when an ad is being shown: `then` runs when it closes.
+    gate(then) {
+      if (!CG.sdk() || !CG.afterGame || Date.now() - CG.lastAd < 180000) return false;
+      CG.afterGame = false; CG.lastAd = Date.now();
+      CG._ad('midgame', () => then());
+      return true;
+    },
+    // rewarded ad: `give` runs only if the player watched it to the end
+    canReward: () => !!CG.sdk(),
+    reward(give, fail) { CG._ad('rewarded', ok => ok ? give() : fail && fail()); },
+    // CrazyGames account (if the player is logged in there): {username, profilePictureUrl} or null
+    async user() { const s = CG.sdk(); if (!s) return null; try { return s.user.isUserAccountAvailable ? await s.user.getUser() : null; } catch (e) { return null; } },
+  };
+  if (!want) return;
+  const tag = document.createElement('script');
+  tag.src = 'https://sdk.crazygames.com/crazygames-sdk-v3.js';
+  tag.onload = async () => {
+    try {
+      await window.CrazyGames.SDK.init();
+      CG.on = window.CrazyGames.SDK.environment === 'crazygames' || window.CrazyGames.SDK.environment === 'local';
+      CG._try(s => s.game.loadingStart());
+      if (CG._loaded) CG.loadingStop();       // the menu was already up before the SDK finished
+      if (CG.playing) { CG.playing = false; }  // resend the current state
+    } catch (e) { console.warn('[CG] init failed', e); }
+  };
+  document.head.appendChild(tag);
+})();
