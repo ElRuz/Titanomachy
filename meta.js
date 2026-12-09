@@ -101,6 +101,7 @@
   renderLobby = function () {
     const r = _renderLobby.apply(this, arguments);
     try {
+      if (!document.querySelector('#app .home')) close();   // menus only: never cover a game or waiting room
       const menu = document.querySelector('#app .home .hmenu');
       if (menu && !menu.querySelector('.giftbtn')) {
         const p = prof(), g = day(p), left = Object.keys(LIMIT).reduce((s, k) => s + LIMIT[k] - g[k], 0);
@@ -113,6 +114,7 @@
     return r;
   };
 
+  ['start', 'openGame'].forEach(n => { const f = window[n]; if (typeof f === 'function') window[n] = function () { close(); return f.apply(this, arguments); }; });
   // a won game also gives a prize chest
   const _awardGame = awardGame;
   awardGame = function () {

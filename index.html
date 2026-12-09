@@ -1661,6 +1661,7 @@ window.TURN = [{"urls":["turn:free.expressturn.com:3478?transport=udp","turn:fre
   if(!FIREBASE_CONFIG||!window.firebase){window.claude={use:async()=>null};return}
   firebase.initializeApp(FIREBASE_CONFIG);
   const fs=firebase.firestore();
+  try{fs.settings({experimentalForceLongPolling:true,merge:true})}catch(e){}   // phones on mobile data / some Wi-Fi stall the default stream for minutes; long polling always gets through
   // documents are stored as one JSON string (Firestore can't hold nested arrays); a few fields stay plain for sorting
   const pack=d=>{const o={j:JSON.stringify(d)};['upd','date','phase','t'].forEach(k=>{if(d[k]!==undefined)o[k]=d[k]});return o};
   const unpack=sn=>({id:sn.id,exists:sn.exists,data:()=>sn.exists?JSON.parse(sn.data().j):undefined});
@@ -4053,17 +4054,25 @@ function langPicker(){                                          // one tap list 
 let ME={uid:LS.get('st-uid',null),name:LS.get('st-name','')};
 if(!ME.uid){ME.uid='u'+rnd(1e9).toString(36)+Date.now().toString(36);LS.set('st-uid',ME.uid)}
 let hist=null,db=null,dbState='connecting',unsubGame=null,unsubList=null,games=[],writeQ=Promise.resolve();
+let wantSnap=null,writing=false;
+function pumpWrite(){
+  if(writing||!wantSnap)return;const w=wantSnap;wantSnap=null;writing=true;
+  const done=()=>{writing=false;if(wantSnap)setTimeout(pumpWrite,0)};
+  db.doc('games/'+w.id).set({s:w.s,upd:Date.now(),phase:w.phase,host:w.host})
+    .then(done,e=>{done();if(!wantSnap){wantSnap=w;setTimeout(pumpWrite,1500)}toast(e.code==='invalid_argument'?'You need Contributor access to play online':'Connection slow — retrying')});
+}
 function save(){
   if(S.online&&db){
-    const snap=JSON.parse(JSON.stringify(S));
-    writeQ=writeQ.then(()=>db.doc('games/'+S.id).set({s:snap,upd:Date.now(),phase:S.phase,host:pname(0)})).catch(e=>toast(e.code==='invalid_argument'?'You need Contributor access to play online':'Save failed — retrying on next move'));
+    // one write in flight at a time, always the newest state: a burst of moves no longer queues up dozens of
+    // full-state uploads (that backlog made other phones see moves minutes late on slow connections)
+    wantSnap={id:S.id,s:JSON.parse(JSON.stringify(S)),phase:S.phase,host:pname(0)};pumpWrite();
   }else LS.set('st-local',S);
   render();
 }
 let unsubMoves=null,doneMoves=new Set();
 function acceptState(id,d){                                   // take the server copy if it is newer
   if(!d||!d.s)return;
-  if(!S||S.id!==id||d.s.v>=S.v){
+  if(!S||S.id!==id||d.s.v>S.v||(d.s.v===S.v&&JSON.stringify(d.s)!==JSON.stringify(S))){   // same version and same content: nothing to redraw (polls and our own echoes used to redraw the whole board every 2.5 s)
     const was=S&&S.host;S=JSON.parse(JSON.stringify(d.s));
     if(ui.pend&&S.v>ui.pendV)ui.pend=0;
     if(was===ME.uid&&S.host!==ME.uid)toast('Another device is now running the game');
@@ -4075,6 +4084,7 @@ function hostMoves(docs){                                     // host: apply que
   docs.slice().sort((x,y)=>(x.data().t||0)-(y.data().t||0)).forEach(d=>{
     if(doneMoves.has(d.id))return;doneMoves.add(d.id);
     const m=d.data(),seat=S.seats[m.who];
+    if(m.type==='join'){if(seat&&seat.kind==='human'&&(!seat.uid||seat.uid===m.uid)&&!S.seats.some((x,j)=>j!==m.who&&x.uid===m.uid)&&S.phase==='wait'&&seat.uid!==m.uid){seat.uid=m.uid;seat.name=m.name||'Player';S.v++;save()}db.doc('games/'+S.id+'/moves/'+d.id).delete().catch(()=>{});return}
     if(seat&&seat.uid===m.uid){ui.remote=m.uid;try{applyAct(m.who,m.type,m.a===null?undefined:m.a)}catch(e){}finally{ui.remote=null}}
     db.doc('games/'+S.id+'/moves/'+d.id).delete().catch(()=>{});
   });
@@ -4172,9 +4182,10 @@ setInterval(async()=>{
   if(!S||!S.online||!db||document.hidden||ui.polling)return;
   ui.polling=true;const id=S.id;
   try{
-    const sn=await db.doc('games/'+id).get();if(sn.exists)acceptState(id,sn.data());
+    const within=(p,ms)=>Promise.race([p,new Promise((_,no)=>setTimeout(()=>no(new Error('slow')),ms))]);   // a hung request must not stop the backstop forever
+    const sn=await within(db.doc('games/'+id).get(),4000);if(sn.exists)acceptState(id,sn.data());
     if(!S||S.id!==id)return;
-    if(S.host===ME.uid){const ms=await db.collection('games/'+id+'/moves').get();hostMoves(ms.docs)}
+    if(S.host===ME.uid){const ms=await within(db.collection('games/'+id+'/moves').get(),4000);hostMoves(ms.docs)}
     else if(ui.pend&&Date.now()-ui.pend>10000&&mySeat()>=0&&S.phase!=='wait'){
       // the host phone has gone quiet (locked screen, closed app): this phone takes over
       S.host=ME.uid;ui.pend=0;log(`<b>${pname(mySeat())}</b>'s device took over running the game`);S.v++;save();
@@ -4722,7 +4733,8 @@ function renderWait(){
   <div class="row">${isHost?`<button class="btn pri" id="go" ${ready?'':'disabled'}>Start game</button>${open>=0?'<button class="btn" id="fill">Fill open seats with bots</button>':''}`:`<p class="note">${me>=0?'The host will start the game.':''}</p>`}
   <button class="btn" id="back">Back</button></div>
   <p class="note">Your partner opens this page on her phone, signed in to her own account, and taps Join on this game.</p></div></div>`;
-  app.querySelectorAll('[data-join]').forEach(b=>b.onclick=()=>{const i=+b.dataset.join;S.seats[i].uid=ME.uid;S.seats[i].name=ME.name||'Player';S.pl[i]=S.pl[i];S.v++;save()});
+  app.querySelectorAll('[data-join]').forEach(b=>b.onclick=()=>{const i=+b.dataset.join;S.seats[i].uid=ME.uid;S.seats[i].name=ME.name||'Player';S.pl[i]=S.pl[i];S.v++;save();   // ask the host too: if both phones write at once the host's copy wins, and the host then seats us itself
+    if(S.online&&db&&S.host!==ME.uid)db.collection('games/'+S.id+'/moves').add({who:i,type:'join',a:null,uid:ME.uid,name:ME.name||'Player',t:Date.now()}).catch(()=>{})});
   app.querySelectorAll('[data-whero]').forEach(b=>b.onclick=()=>{const k=b.dataset.whero;if(ui.hprev===k||b.classList.contains('pri')){S.pl[me].hero=k;ui.hprev=null;S.v++;save();toast(`${HEROES[k].n} chosen`)}else{ui.hprev=k===S.pl[me].hero?null:k;render()}});
   const go=document.getElementById('go');if(go)go.onclick=()=>{S.phase='setup';S.v++;save()};
   const fl=document.getElementById('fill');if(fl)fl.onclick=()=>{let k=0;S.seats.forEach(s=>{if(s.kind==='human'&&!s.uid){s.kind='bot';s.level=1;s.name=BOTNAMES[k++];s.persona=Object.keys(PERSONA)[rnd(4)]}});S.v++;save()};
