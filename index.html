@@ -5235,7 +5235,7 @@ function profileHTML(){
 const SND={ctx:null,master:null,fx:()=>LS.get('st-sfx',true),mu:()=>LS.get('st-mus',false),beat:0,timer:0,war:false};
 function actx(){                                               // audio starts after the first tap (browser rule)
   if(!SND.ctx){const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;SND.ctx=new C();SND.master=SND.ctx.createGain();SND.master.gain.value=.55;SND.master.connect(SND.ctx.destination)}
-  if(SND.ctx.state==='suspended')SND.ctx.resume();return SND.ctx}
+  if(window.CG&&(CG.siteMute||CG.busy)){if(SND.ctx.state==='running')SND.ctx.suspend()}else if(SND.ctx.state==='suspended')SND.ctx.resume();return SND.ctx}   // CrazyGames mute switch / ad on screen: stay silent
 function tone(f,t0,dur,{type='sine',vol=.3,f2=null,att=.005,q=0,dest=null}={}){   // one enveloped oscillator
   const c=SND.ctx,o=c.createOscillator(),g=c.createGain();o.type=type;o.frequency.setValueAtTime(f,t0);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t0+dur);
   g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(vol,t0+att);g.gain.exponentialRampToValueAtTime(.0008,t0+dur);o.connect(g);g.connect(dest||SND.master);o.start(t0);o.stop(t0+dur+.05)}
