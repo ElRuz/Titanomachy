@@ -2,8 +2,10 @@
 // so other hosts pay nothing. Every call is safe to make when the SDK is missing: it just does nothing.
 // Docs: https://docs.crazygames.com/sdk/intro/
 (function () {
-  const want = /crazygames|1001juegos/.test(location.hostname + ' ' + document.referrer) || /[?&]useLocalSdk=true/.test(location.search);
+  const host = /crazygames|1001juegos/.test(location.hostname + ' ' + document.referrer);
+  const want = host || /[?&]useLocalSdk=true/.test(location.search);
   const CG = window.CG = {
+    host,                    // running on CrazyGames: no outside sign-in, progress lives in their account
     on: false,               // SDK ready and usable
     busy: false,             // an ad is on screen
     playing: false,
@@ -54,6 +56,25 @@
     // rewarded ad: `give` runs only if the player watched it to the end
     canReward: () => !!CG.sdk(),
     reward(give, fail) { CG._ad('rewarded', ok => ok ? give() : fail && fail()); },
+    // progress: every 'st-' key the game writes is mirrored into the CrazyGames Data module,
+    // which follows the player's CrazyGames account across devices (guests: their own browser)
+    save(k, v) { if (CG._data && /^st-/.test(k)) CG._try(s => v === undefined ? s.data.removeItem(k) : s.data.setItem(k, JSON.stringify(v))); },
+    _hydrate(s) {
+      try {
+        let n = 0; const keys = [];
+        for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (/^st-/.test(k)) keys.push(k); }
+        const mark = s.data.getItem('st-cgsave');
+        if (mark) {   // the account has a save: it wins over this browser
+          Object.keys(JSON.parse(mark) || {}).forEach(k => { const v = s.data.getItem(k); if (v != null) { localStorage.setItem(k, v); n++; } });
+        } else {      // first time: copy this browser's progress into the account
+          keys.forEach(k => s.data.setItem(k, localStorage.getItem(k)));
+        }
+        CG._data = true;
+        const all = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (/^st-/.test(k)) all[k] = 1; }
+        s.data.setItem('st-cgsave', JSON.stringify(all));
+        return n;
+      } catch (e) { console.warn('[CG] data', e); return 0; }
+    },
     // CrazyGames account (if the player is logged in there): {username, profilePictureUrl} or null
     async user() { const s = CG.sdk(); if (!s) return null; try { return s.user.isUserAccountAvailable ? await s.user.getUser() : null; } catch (e) { return null; } },
   };
@@ -67,6 +88,12 @@
       CG._try(s => s.game.loadingStart());
       if (CG._loaded) CG.loadingStop();       // the menu was already up before the SDK finished
       if (CG.playing) { CG.playing = false; }  // resend the current state
+      if (CG.on && CG.sdk().data) {
+        const n = CG._hydrate(CG.sdk());
+        const u = await CG.user();
+        if (u && u.username) { try { LS.set('st-gname', u.username); LS.set('st-name', u.username); if (typeof ME !== 'undefined') ME.name = u.username; } catch (e) {} }   // CrazyGames asks games to show the player's CrazyGames name
+        if ((n || u) && typeof renderLobby === 'function' && typeof S !== 'undefined' && !S) renderLobby();
+      }
     } catch (e) { console.warn('[CG] init failed', e); }
   };
   document.head.appendChild(tag);

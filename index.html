@@ -1676,7 +1676,7 @@ window.TURN = [{"urls":["turn:free.expressturn.com:3478?transport=udp","turn:fre
   const db={doc:docRef,collection:path=>query(fs.collection(path),path)};
   window.claude={use:async n=>n==='db'?db:null};
   // ---- Accounts: email + password (Firebase Authentication) ----
-  if(firebase.auth){const au=firebase.auth();
+  if(firebase.auth&&!(window.CG&&CG.host)){const au=firebase.auth();   // CrazyGames: no outside sign-in (their rules); progress follows the CrazyGames account instead
     window.TAUTH={
       on:cb=>au.onAuthStateChanged(u=>cb(u&&{uid:u.uid,email:u.email,name:u.displayName||''})),
       signIn:(e,p)=>au.signInWithEmailAndPassword(e,p),
@@ -1899,7 +1899,7 @@ const MYTHIC=[{n:'Zeus',i:'bolt',t:'King of the gods'},{n:'Poseidon',i:'trident'
 Object.values(HEROES).forEach(h=>h.perks={1:h.pw,5:'+1 victory point'});
 const OLDH={warrior:'heracles',merchant:'aeneas',builder:'aristaeus',amazon:'penthesilea',priestess:'asclepius',thief:'autolycus'};   // old saves
 Object.entries(OLDH).forEach(([o,n])=>Object.defineProperty(HEROES,o,{value:HEROES[n],enumerable:false}));
-const DG_OPEN=true;                                            // for now every demigod is unlocked
+const DG_OPEN=false;                                           // 3 starters free; the rest come from shards, packs and the shop
 
 const ACTS=[
   {n:'Prologue — The Gods Choose',s:'Each god has chosen a champion. Build your island and prove your demigod worthy.',q:[
@@ -4001,7 +4001,7 @@ setInterval(()=>{
 // =========================================================
 // Persistence: online db or local storage
 // =========================================================
-const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}window.CG&&CG.save(k,v)},del(k){try{localStorage.removeItem(k)}catch(e){}window.CG&&CG.save(k)}};
 /* ---------- languages: English · Русский · 中文 · Oʻzbekcha · 日本語 ----------
    Text tables (rules, tips, heroes…) are swapped at the source; every other on-screen string is
    translated as it appears (exact match, numbers kept). Translations live between the I18N markers. */
@@ -4528,7 +4528,7 @@ function renderLobby(){CG.loadingStop();CG.sync(false);CG.gate(()=>{});setTimeou
     let body='';
     if(sc==='shop'){
       const cos=UNL.filter(u=>['dice','board','frame','title'].includes(u[1])&&!unlocked(P,u[1],u[2]));
-      body=`<h2>Shop</h2>${coin}<div class="tabs">${[['drachma','Drachma'],['heroes','Heroes'],['armour','Armour'],['packs','Hero packs'],['looks','Looks']].map(([k,n])=>`<button class="stab ${tab===k?'on':''}" data-stab="${k}">${n}</button>`).join('')}</div>
+      body=`<h2>Shop</h2>${coin}<div class="tabs">${[...(window.PAY_LIVE?[['drachma','Drachma']]:[]),['heroes','Heroes'],['armour','Armour'],['packs','Hero packs'],['looks','Looks']].map(([k,n])=>`<button class="stab ${tab===k?'on':''}" data-stab="${k}">${n}</button>`).join('')}</div>
         ${tab==='drachma'?`<div class="drpk">${DRPACKS.map((d,i)=>`<div class="armc own" style="--rc:${['#c3ccd6','#4aa3ff','#ffd86a','#b25cff','#ffb424'][i]};position:relative">${i===2?'<span class="best">BEST VALUE</span>':''}${ico('chest','armi')}<b>${d.dr.toLocaleString()} ◉</b><small>${d.tag}</small><button class="btn sm pri" data-buydr="${i}">$${d.usd}</button></div>`).join('')}</div><p class="note center">Purchases open at launch. Drachma buys heroes, armour, packs and looks.</p>`
         :tab==='heroes'?`<div class="armgrid">${Object.keys(HEROES).filter(k=>!owns(k)).map(k=>`<div class="armc" style="--rc:${RARITY[HEROES[k].ry].col}"><span class="shw" style="width:76px;aspect-ratio:100/140;display:block;position:relative;margin:auto">${shardCard(k,shardsOf(k))}</span><b>${HEROES[k].n}</b><small style="color:${RARITY[HEROES[k].ry].col}">${RARITY[HEROES[k].ry].n} · ${shardsOf(k)}/${SHARDS} shards</small><button class="btn sm pri" data-hbuy="${k}">${unlockPrice(k)} ◉</button></div>`).join('')||'<p class="note center">You own every hero!</p>'}</div>`
         :tab==='armour'?`<div class="armsets">${sets(()=>true)}</div>`:tab==='packs'?`<div class="armgrid"><div class="armc own" style="--rc:#ffd86a">${ico('chest','armi')}<b>Hero pack</b><small>2 hero shards · 20% chance of a Forever card</small><button class="btn sm pri" data-pack="1" ${drachma()>=250?'':'disabled'}>250 ◉</button></div>
@@ -4652,7 +4652,7 @@ function renderSetup(){
       ${cfg.rpg.k||cfg.tw?`<h3 class="lbl" style="margin-top:8px">YOUR HERO</h3>${heroChips(cfg.hero,'data-hero')}`:''}
       ${cfg.tw&&!cfg.br?`<div class="optrow" style="margin-top:6px"><b>War ends</b><div class="pills">${pill('data-twe','r15',cfg.twEnd||'r15','After round 15')}${pill('data-twe','conquest',cfg.twEnd||'r15','Until conquest')}</div></div>`:''}</div>
     <details class="box more" ${ui.more?'open':''}><summary class="lbl">MORE OPTIONS</summary>
-      <div class="togs" style="margin-top:8px">${TOGGLES.filter(([k])=>(!cfg.tw||!['ck'].includes(k))&&(k!=='ck'||isAdmin())).map(([k,t,d,ic])=>`<button class="tog" data-tog="${k}" aria-pressed="${getCfg(k)}">${ico(ic,'tic')}<span><b>${t}</b><i>${d}</i></span><span class="sw"></span></button>`).join('')}</div>
+      <div class="togs" style="margin-top:8px">${TOGGLES.filter(([k])=>(!cfg.tw||!['ck'].includes(k))&&k!=='ck').map(([k,t,d,ic])=>`<button class="tog" data-tog="${k}" aria-pressed="${getCfg(k)}">${ico(ic,'tic')}<span><b>${t}</b><i>${d}</i></span><span class="sw"></span></button>`).join('')}</div>
       <div class="optrow"><b>Points to win</b><div class="vpslide"><input type="range" id="vpr" min="5" max="20" step="1" value="${target()}" aria-label="Victory points to win">
         <output id="vpo">${target()} VP</output>${cfg.vp?'<button class="linkbtn" id="vpauto">auto</button>':'<i>auto</i>'}</div></div>
       <div class="optrow"><b>Length</b><div class="pills">${pill('data-cv','speed:false',cfg.speed,'Normal')}${pill('data-cv','speed:true',cfg.speed,'Speed (−2 VP)')}</div></div>
@@ -4683,7 +4683,7 @@ function renderSetup(){
   document.getElementById('bStart').onclick=()=>start(online);
 }
 function start(online){loadBoardArt();
-  if(!isAdmin())cfg.ck=false;                                  // Polis & Phalanx is admin-only for now
+  cfg.ck=false;                                                 // Polis & Phalanx is retired
   if(!ME.name)ME.name='Player';
   let bi=0,hi=1;const pk=Object.keys(PERSONA);
   const seats=cfg.seats.filter(s=>s.kind!=='none').map(s=>
@@ -6395,5 +6395,6 @@ render();
   if(!S)renderLobby();
 })();
 </script>
+<script src="meta.js"></script>
 
 </body></html>
