@@ -4733,7 +4733,7 @@ function renderWait(){
   ${S.rpg&&S.rpg.k&&me>=0?`<div><b>Your hero</b>${heroChips(S.pl[me].hero,'data-whero')}</div>`:''}
   <div class="row">${isHost?`<button class="btn pri" id="go" ${ready?'':'disabled'}>Start game</button>${open>=0?'<button class="btn" id="fill">Fill open seats with bots</button>':''}`:`<p class="note">${me>=0?'The host will start the game.':''}</p>`}
   <button class="btn" id="back">Back</button></div>
-  <p class="note">Your partner opens this page on her phone, signed in to her own account, and taps Join on this game.</p></div></div>`;
+  <p class="note">${window.CG&&CG.host?"Tap Invite friends and send the link. Friends who open it join this table.":"Friends open this game on their own device and tap Join on this table."}</p></div></div>`;
   app.querySelectorAll('[data-join]').forEach(b=>b.onclick=()=>{const i=+b.dataset.join;S.seats[i].uid=ME.uid;S.seats[i].name=ME.name||'Player';S.pl[i]=S.pl[i];S.v++;save();   // ask the host too: if both phones write at once the host's copy wins, and the host then seats us itself
     if(S.online&&db&&S.host!==ME.uid)db.collection('games/'+S.id+'/moves').add({who:i,type:'join',a:null,uid:ME.uid,name:ME.name||'Player',t:Date.now()}).catch(()=>{})});
   app.querySelectorAll('[data-whero]').forEach(b=>b.onclick=()=>{const k=b.dataset.whero;if(ui.hprev===k||b.classList.contains('pri')){S.pl[me].hero=k;ui.hprev=null;S.v++;save();toast(`${HEROES[k].n} chosen`)}else{ui.hprev=k===S.pl[me].hero?null:k;render()}});
