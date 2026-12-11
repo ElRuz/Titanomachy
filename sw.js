@@ -4,7 +4,7 @@
 // - Other files (fight models, fonts, Firebase scripts): saved copy first, refreshed in the background.
 // - Videos (rv/*.mp4) and the database are never cached here (streamed / live data).
 const VER = 'tm-v3';                       // bump to drop every old cache
-const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-180.png', 'cg.js', 'meta.js'];
+const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-180.png', 'cg.js', 'meta.js','privacy.html'];
 
 self.addEventListener('install', e => {
   // save the app shell so the game opens offline from the first install

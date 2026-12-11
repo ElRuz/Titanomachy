@@ -4111,6 +4111,7 @@ function vcWatch(id){                                          // listen even wh
 }
 function vcStop(){vcLeave();VC.unsub&&VC.unsub();VC.unsub=null;VC.gid=null;VC.roster=[];vcUI()}
 async function vcJoin(){
+  if(window.CG&&CG.host)return;                                  // voice chat is off on CrazyGames
   if(!db||!S||!S.online||!VC.gid)return toast('Voice chat works in online games');
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!window.RTCPeerConnection)return toast('Voice chat is not supported in this browser');
   try{VC.ctx=VC.ctx||new (window.AudioContext||window.webkitAudioContext)();VC.ctx.resume&&VC.ctx.resume()}catch(e){}
