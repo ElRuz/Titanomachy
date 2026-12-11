@@ -181,3 +181,73 @@
 })();
 // the game drew its first menu before this file loaded: draw it again with the gifts button
 try { if (!window.S && typeof S !== 'undefined' && !S) renderLobby(); } catch (e) {}
+
+// ---------- CrazyGames multiplayer: invite link + button, join from invite, instant multiplayer, room status ----------
+// Docs: https://docs.crazygames.com/sdk/game/ (inviteLink, getInviteParam, isInstantMultiplayer, updateRoom, leftRoom, addJoinRoomListener)
+(function () {
+  if (!window.CG) return;
+  const sdk = () => CG.sdk();
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  async function link(id) {
+    const s = sdk();
+    if (s) { try { const u = s.game.inviteLink({ roomId: id }); if (u) return u; } catch (e) {} }
+    return location.origin + location.pathname + '?room=' + id;          // other hosts: plain link with the room code
+  }
+  async function share(id) {
+    const u = await link(id);
+    try { if (navigator.share) { await navigator.share({ title: 'Titanomachy', text: 'Join my Titanomachy game', url: u }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+    try { await navigator.clipboard.writeText(u); toast('Invite link copied: send it to your friends'); }
+    catch (e) { toast('Room code: ' + id); }
+  }
+  // tell CrazyGames which room the player is in and whether friends can still join
+  let last = '';
+  function syncRoom() {
+    const s = sdk(); if (!s) return;
+    const inRoom = S && S.online;
+    if (!inRoom) { if (last) { try { s.game.leftRoom(); } catch (e) {} last = ''; } return; }
+    const open = S.phase === 'wait' && S.seats.some(x => x.kind === 'human' && !x.uid);
+    const key = S.id + ':' + open; if (key === last) return; last = key;
+    try { s.game.updateRoom({ roomId: S.id, isJoinable: open, inviteParams: { roomId: S.id } }); } catch (e) {}
+  }
+  function inviteButton() {
+    if (!(S && S.online && S.phase === 'wait')) return;
+    const box = document.querySelector('#app .lobby .box'); if (!box || box.querySelector('.cginv')) return;
+    if (!S.seats.some(x => x.kind === 'human' && !x.uid)) return;
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'btn pri cginv'; b.style.cssText = 'width:100%;margin-bottom:10px';
+    b.textContent = 'Invite friends'; b.onclick = () => share(S.id); box.prepend(b);
+  }
+  const _render = render;
+  render = function () { const r = _render.apply(this, arguments); try { syncRoom(); inviteButton(); } catch (e) { console.warn(e); } return r; };
+
+  function guest() { if (!(window.TAUTH && ui.user) && !LS.get('st-guest', 0)) LS.set('st-guest', 1); if (!ME.name) ME.name = LS.get('st-gname', 'Guest'); }
+  async function dbReady() { for (let i = 0; i < 80 && !db; i++) await wait(250); return db; }
+  function joinRoom(id) {
+    id = String(id || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4); if (id.length !== 4 || (S && S.id === id)) return;
+    if (S && S.online) leave();
+    guest(); openGame(id);
+    const t0 = Date.now(), t = setInterval(() => {          // take the first free seat once the room has loaded
+      if (Date.now() - t0 > 20000) return clearInterval(t);
+      if (!S || S.id !== id) return;
+      clearInterval(t);
+      if (S.phase === 'wait' && mySeat() < 0) { const i = S.seats.findIndex(x => x.kind === 'human' && !x.uid); const b = i >= 0 && document.querySelector(`[data-join="${i}"]`); if (b) b.click(); else if (i < 0) toast('This game is full'); }
+    }, 300);
+  }
+  function createRoom() {
+    guest();
+    Object.assign(cfg, JSON.parse(JSON.stringify(PRESETS.classic.set)));
+    LS.set('st-tour', true);                               // no rules slideshow over the lobby: friends are waiting
+    cfg.seats = [{ kind: 'me' }, { kind: 'open' }, { kind: 'open' }, { kind: 'none' }, { kind: 'none' }, { kind: 'none' }];
+    start(true);
+  }
+  (async () => {
+    const fromUrl = new URLSearchParams(location.search).get('room');
+    if (!fromUrl) { for (let i = 0; i < 40 && !CG.on; i++) await wait(250); }   // CrazyGames SDK still starting
+    const s = sdk();
+    let room = fromUrl; try { if (!room && s && s.game.getInviteParam) room = s.game.getInviteParam('roomId'); } catch (e) {}
+    const instant = !room && s && !!s.game.isInstantMultiplayer;
+    if (s && s.game.addJoinRoomListener) try { s.game.addJoinRoomListener(p => { if (p && p.roomId) dbReady().then(d => d && joinRoom(p.roomId)); }); } catch (e) {}
+    if (!room && !instant) return;
+    if (!await dbReady()) return toast('Online play is unavailable right now');
+    if (room) joinRoom(room); else createRoom();
+  })();
+})();

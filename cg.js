@@ -36,7 +36,7 @@
     },
     _ad(kind, done) {
       const s = CG.sdk(); if (!s) { done(false); return; }
-      let ended = false; const end = ok => { if (ended) return; ended = true; CG.busy = false; CG._mute(false); done(ok); };
+      let ended = false; const end = ok => { if (ended) return; ended = true; CG.busy = false; CG._mute(!!CG.siteMute); done(ok); };
       try {
         s.ad.requestAd(kind, {
           adStarted: () => { CG.busy = true; CG._mute(true); },
@@ -78,6 +78,8 @@
     // CrazyGames account (if the player is logged in there): {username, profilePictureUrl} or null
     async user() { const s = CG.sdk(); if (!s) return null; try { return s.user.isUserAccountAvailable ? await s.user.getUser() : null; } catch (e) { return null; } },
   };
+  // videos that start while muted (hero reveals) stay muted
+  document.addEventListener('play', e => { if ((CG.siteMute || CG.busy) && e.target && 'muted' in e.target) e.target.muted = true; }, true);
   if (!want) return;
   const tag = document.createElement('script');
   tag.src = 'https://sdk.crazygames.com/crazygames-sdk-v3.js';
@@ -88,6 +90,10 @@
       CG._try(s => s.game.loadingStart());
       if (CG._loaded) CG.loadingStop();       // the menu was already up before the SDK finished
       if (CG.playing) { CG.playing = false; }  // resend the current state
+      if (CG.on) {   // CrazyGames' own mute switch: keep the game silent while it is on
+        const g = CG.sdk().game, apply = st => { CG.siteMute = !!(st && st.muteAudio); if (!CG.busy) CG._mute(CG.siteMute); };
+        try { apply(g.settings); g.addSettingsChangeListener && g.addSettingsChangeListener(apply); } catch (e) {}
+      }
       if (CG.on && CG.sdk().data) {
         const n = CG._hydrate(CG.sdk());
         const u = await CG.user();
