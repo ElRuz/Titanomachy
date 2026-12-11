@@ -27,7 +27,7 @@ addEventListener("load",()=>setTimeout(()=>(window.requestIdleCallback||setTimeo
 </script>
 <script>window.BUILD='20261121201937'</script>
 <style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui}img{max-width:100%}[hidden]{display:none!important}</style>
-<title>Titanomachy</title>
+<title>Titanomachy: Gods and Heroes</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <!-- Fonts load without blocking the first paint (text shows in a fallback font, then swaps) --><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;900&family=Alegreya+Sans:wght@500;700;800;900&display=swap">
 <style>
@@ -59,6 +59,7 @@ input,select{background:#1a140f;color:var(--ink);border:1px solid var(--line);bo
 .lobby{max-width:640px;margin:0 auto;padding-block:24px 40px;display:grid;gap:16px}
 .lobby h1{font-size:40px;color:var(--gold);line-height:1}
 .lobby .sub{color:var(--muted);margin-top:6px}
+.gh-sub{font-family:var(--f-disp);color:var(--gold);letter-spacing:.28em;text-transform:uppercase;font-size:clamp(11px,2.2vw,15px);margin-top:2px;text-align:center}
 .box{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;display:grid;gap:12px}
 .box h2{font-size:20px}
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
@@ -4510,7 +4511,7 @@ function renderLobby(){CG.loadingStop();CG.sync(false);CG.gate(()=>{});setTimeou
   const sc=ui.screen||'home';
   if(sc==='setup')return renderSetup();
   if(!prof().trials&&!isAdmin()&&sc!=='setup'){                  // new player: one door only
-    app.innerHTML=`<div class="home trials"><div class="brand"><svg viewBox="-12 -12 24 24" class="brand-ic"><use href="#s-logo" x="-12" y="-12" width="24" height="24"/></svg><h1>Titanomachy</h1>
+    app.innerHTML=`<div class="home trials"><div class="brand"><svg viewBox="-12 -12 24 24" class="brand-ic"><use href="#s-logo" x="-12" y="-12" width="24" height="24"/></svg><h1>Titanomachy</h1><div class="gh-sub">Gods and Heroes</div>
       <p class="sub">The gods are watching. Prove yourself, and a hero will answer your call.</p></div>
       <button class="hbtn gold trialbtn" data-go="trial">${ico('bolt','hic')}<span><b>Start your trials</b><i>About 5 minutes · learn by playing</i></span></button>
       ${ui.user?'<button class="linkbtn" id="bOut">Sign out</button>':''}</div>`;
@@ -4589,7 +4590,7 @@ function renderLobby(){CG.loadingStop();CG.sync(false);CG.gate(()=>{});setTimeou
       :`<div class="hdeco"><div class="hbg" style="background-image:url('${heroImg(cfg.hero)}')"></div><div class="hrays"></div><div class="hsplash" id="hsplash"><img src="${heroImg(cfg.hero)}" alt="${HH.n}"></div><div class="hfog"></div><canvas id="hfx"></canvas></div>`}
     <button class="hhead" id="hcard"><span class="hry">${RYH.n.toUpperCase()} <i>${'★'.repeat(Math.max(1,heroStar(cfg.hero)))}</i></span>
       <span class="hname">${HH.n}</span><span class="hpar">${HH.par}</span><span class="hpw"><svg class=gi><use href=#g-star></use></svg> ${HH.pw}</span><span class="hchg">Change hero ›</span></button>
-    <div class="brand"><svg viewBox="-12 -12 24 24" class="brand-ic"><use href="#s-logo" x="-12" y="-12" width="24" height="24"/></svg><h1>Titanomachy</h1>
+    <div class="brand"><svg viewBox="-12 -12 24 24" class="brand-ic"><use href="#s-logo" x="-12" y="-12" width="24" height="24"/></svg><h1>Titanomachy</h1><div class="gh-sub">Gods and Heroes</div>
       <p class="sub">Build your polis, trade across the Aegean and win the favour of the gods.</p></div>
     <label class="namebar" for="nm"><span>${ui.user?'<svg class=gi><use href=#g-helm></use></svg>':'Playing as'}</span><input id="nm" value="${esc(ME.name)}" placeholder="Your name" maxlength="16">${window.TAUTH?`<button class="btn sm" id="bAcct" type="button">${ui.user?'Sign out':prof().trials?'Save progress':'Sign in'}</button>`:''}</label>
     <div class="hmenu">
@@ -5054,7 +5055,7 @@ async function cloudLoad(){                                   // account data wi
     else{const g=LS.get('st-prof-guest',null);if(g&&!LS.get('st-prof',null))LS.set('st-prof',g);cloudSave()}}catch(e){}}   // new account: carry the guest save over
 function renderLogin(){                                        // sign in / create account / guest
   const m=ui.amode||'in';
-  app.innerHTML=`<div class="home"><div class="brand"><svg viewBox="-12 -12 24 24" class="brand-ic"><use href="#s-logo" x="-12" y="-12" width="24" height="24"/></svg><h1>Titanomachy</h1></div>
+  app.innerHTML=`<div class="home"><div class="brand"><svg viewBox="-12 -12 24 24" class="brand-ic"><use href="#s-logo" x="-12" y="-12" width="24" height="24"/></svg><h1>Titanomachy</h1><div class="gh-sub">Gods and Heroes</div></div>
     <div class="box auth"><div class="tabs"><button data-am="in" aria-pressed="${m==='in'}">Sign in</button><button data-am="up" aria-pressed="${m==='up'}">Create account</button></div>
       ${m==='up'?'<input id="aName" placeholder="Your name" maxlength="16" autocomplete="nickname">':''}
       <input id="aMail" type="email" placeholder="Email" autocomplete="email"><input id="aPass" type="password" placeholder="Password (6+ characters)" autocomplete="${m==='up'?'new-password':'current-password'}">
