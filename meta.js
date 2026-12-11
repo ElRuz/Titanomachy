@@ -110,6 +110,12 @@
         menu.appendChild(b); b.querySelector('button').onclick = giftsPanel;
         if (!loginCheck.shown) { loginCheck.shown = 1; setTimeout(loginCheck, 600); }
       }
+      const home = document.querySelector('#app .home');
+      if (home && !home.querySelector('.pplink')) {          // in-game link to the privacy policy and terms
+        const a = document.createElement('p'); a.className = 'pplink';
+        a.innerHTML = '<a href="privacy.html" target="_blank" rel="noopener">Privacy Policy &amp; Terms</a>';
+        home.appendChild(a);
+      }
     } catch (e) { console.warn(e); }
     return r;
   };
@@ -165,7 +171,8 @@
 
   // styles
   const st = document.createElement('style');
-  st.textContent = `.metaov{position:fixed;inset:0;z-index:9000;background:rgba(5,10,20,.72);display:flex;align-items:center;justify-content:center;padding:16px;animation:mfade .18s ease-out}
+  st.textContent = `.pplink{text-align:center;margin:14px 0 4px;font-size:12px;opacity:.75}.pplink a{color:var(--muted);text-decoration:underline}
+  .metaov{position:fixed;inset:0;z-index:9000;background:rgba(5,10,20,.72);display:flex;align-items:center;justify-content:center;padding:16px;animation:mfade .18s ease-out}
   .metabox{width:min(420px,100%);max-height:90vh;overflow:auto;background:linear-gradient(#1a2638,#0f1828);border:2px solid #c9952e;border-radius:16px;padding:18px 16px;color:#f3e9d6;box-shadow:0 20px 60px rgba(0,0,0,.6)}
   .metabox h2{font-family:Cinzel,serif;color:#ffd86a;text-align:center;margin:0 0 6px;font-size:20px;letter-spacing:.04em}
   .metabox .note{text-align:center;color:#bba98e;margin:0 0 12px}

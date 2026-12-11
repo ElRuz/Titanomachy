@@ -3,6 +3,7 @@
 // Docs: https://docs.crazygames.com/sdk/intro/
 (function () {
   const host = /crazygames|1001juegos/.test(location.hostname + ' ' + document.referrer);
+  if (host) document.write('<style>#vcbtn{display:none!important}</style>');   // no unmoderated voice chat on CrazyGames
   const want = host || /[?&]useLocalSdk=true/.test(location.search);
   const CG = window.CG = {
     host,                    // running on CrazyGames: no outside sign-in, progress lives in their account
