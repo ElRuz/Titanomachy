@@ -5234,7 +5234,7 @@ function profileHTML(){
     <div class="box"><h3 class="lbl">SHOP</h3><p class="note">Coming soon: extra dice, boards and frames. Everything that changes the game stays free to unlock by playing.</p></div>`;
 }
 // ---------- Sound (made in code; real recordings can replace sfx() recipes later) ----------
-const SND={ctx:null,master:null,fx:()=>LS.get('st-sfx',true),mu:()=>LS.get('st-mus',false),beat:0,timer:0,war:false};
+const SND={ctx:null,master:null,fx:()=>LS.get('st-sfx',true),mu:()=>LS.get('st-mus',true),beat:0,timer:0,war:false};
 function actx(){                                               // audio starts after the first tap (browser rule)
   if(!SND.ctx){const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;SND.ctx=new C();SND.master=SND.ctx.createGain();SND.master.gain.value=.55;SND.master.connect(SND.ctx.destination)}
   if(window.CG&&(CG.siteMute||CG.busy)){if(SND.ctx.state==='running')SND.ctx.suspend()}else if(SND.ctx.state==='suspended')SND.ctx.resume();return SND.ctx}   // CrazyGames mute switch / ad on screen: stay silent
@@ -5282,8 +5282,13 @@ function musicTick(){
   tone(f,t,1.1,{type:'triangle',vol:.06});if(b%4===0)tone(sc[0]/2,t,1.6,{type:'sine',vol:.05});
   if(war){if(b%2===0)tone(80,t,.25,{vol:.25,f2:45});if(b%4===3)noise(t,.08,{vol:.1,f:1800,q:3})}
 }
-function syncMusic(){const want=SND.mu()&&!!document.getElementById('stage');if(want&&!SND.timer)SND.timer=setInterval(musicTick,420);if(!want&&SND.timer){clearInterval(SND.timer);SND.timer=0}}
-if(typeof addEventListener==='function')addEventListener('pointerdown',()=>{if(SND.fx()||SND.mu())actx()},{once:true});
+// orchestral theme (audio/theme.mp3, original composition): loaded after the first tap, loops on every screen, follows the Music toggle
+function syncMusic(){const want=SND.mu()&&SND.ctx&&SND.ctx.state!=='closed';if(SND.timer){clearInterval(SND.timer);SND.timer=0}
+  if(!want){if(SND.thSrc){const s=SND.thSrc,g=SND.thG,t=SND.ctx.currentTime;g.gain.cancelScheduledValues(t);g.gain.setValueAtTime(g.gain.value,t);g.gain.linearRampToValueAtTime(0,t+.6);setTimeout(()=>{try{s.stop()}catch(e){}},700);SND.thSrc=null}return}
+  if(SND.thSrc)return;const c=SND.ctx;
+  if(!SND.th){if(SND.thLoad)return;SND.thLoad=1;fetch('audio/theme.mp3').then(r=>r.arrayBuffer()).then(a=>new Promise((ok,no)=>c.decodeAudioData(a,ok,no))).then(b=>{SND.th=b;SND.thLoad=0;syncMusic()}).catch(()=>{SND.thLoad=0});return}
+  const s=c.createBufferSource(),g=c.createGain();s.buffer=SND.th;s.loop=true;g.gain.setValueAtTime(0,c.currentTime);g.gain.linearRampToValueAtTime(.42,c.currentTime+2.5);s.connect(g);g.connect(SND.master);s.start();SND.thSrc=s;SND.thG=g}
+if(typeof addEventListener==='function')addEventListener('pointerdown',()=>{if(SND.fx()||SND.mu()){actx();syncMusic()}},{once:true});
 // ---------- Coach: point at the next thing to tap ----------
 const coachOn=()=>LS.get('st-coach',true);
 function hexDist(a,t){const G=WH.length?NB:HADJ,seen=new Map([[a,0]]),q=[a];while(q.length){const x=q.shift();if(x===t)return seen.get(x);for(const y of (G[x]||[]))if(!seen.has(y)){seen.set(y,seen.get(x)+1);q.push(y)}}return 99}
